@@ -25,9 +25,11 @@ RUN pnpm --filter web build
 
 FROM dependencies AS migrator-builder
 
-# Produce an isolated production dependency graph from the frozen-lockfile
-# install. Offline mode guarantees this stage cannot resolve newer packages.
-RUN pnpm --filter web deploy --prod --legacy --offline /migrator
+# Produce an isolated production dependency graph from the frozen lockfile.
+# Reuse the install store so a cold image layer can deploy fully offline.
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm --config.inject-workspace-packages=true \
+    --filter web deploy --prod --offline /migrator
 
 WORKDIR /migrator
 

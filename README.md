@@ -193,6 +193,39 @@ Container probes are exposed at:
   probes business PostgreSQL, Workflow PostgreSQL, and Redis. It never creates
   or migrates database schema.
 
+## Run the complete local stack with Docker Compose
+
+The Compose stack runs Open Agents, PostgreSQL, Redis, both explicit migration
+jobs, and an OpenSandbox server backed by the local Docker Engine. Moonbridge or
+another OpenAI Responses-compatible provider runs on the host.
+
+The defaults match a local Moonbridge listener on port `38440`, so the stack can
+start without an environment file:
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+Open `http://127.0.0.1:3000`. Local authentication and OpenSandbox are enabled
+in the production image at build time.
+
+To override ports, the provider, model, or secrets:
+
+```bash
+cp .env.compose.example .env.compose
+docker compose --env-file .env.compose up --build -d
+```
+
+PostgreSQL and Redis use host ports `5433` and `6380` by default to avoid
+conflicting with common local services. OpenSandbox uses `8082`. Stop the stack
+with `docker compose down`; add `--volumes` only when you also want to delete
+the local databases and OpenSandbox state.
+
+The OpenSandbox service mounts `/var/run/docker.sock` so it can create sibling
+sandbox containers. This configuration is intended only for a trusted local
+development machine.
+
 For a multi-replica Kubernetes deployment, use the production-ready
 [Open Agents Helm chart](deploy/helm/open-agents/README.md). It includes
 availability and autoscaling defaults, security contexts, health probes,

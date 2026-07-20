@@ -62,6 +62,18 @@ describe("runtime configuration", () => {
     ).toEqual([]);
   });
 
+  test("does not require Vercel credentials for OpenSandbox", () => {
+    expect(
+      getRuntimeConfigurationErrors({
+        ...productionEnvironment,
+        SANDBOX_PROVIDER: "opensandbox",
+        VERCEL_SANDBOX_ACCESS_TOKEN: undefined,
+        VERCEL_SANDBOX_TEAM_ID: undefined,
+        VERCEL_SANDBOX_PROJECT_ID: undefined,
+      }),
+    ).toEqual([]);
+  });
+
   test("rejects partial Sandbox access credentials without leaking them", () => {
     const token = "sensitive-sandbox-token";
     const errors = getRuntimeConfigurationErrors({

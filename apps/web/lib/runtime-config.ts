@@ -58,6 +58,8 @@ export function getRuntimeConfigurationErrors(
     return errors;
   }
 
+  const usesVercelSandbox =
+    environment.SANDBOX_PROVIDER?.trim() !== "opensandbox";
   if (!resolveAppUrl(environment)) {
     errors.push("APP_URL or NEXT_PUBLIC_APP_URL is required");
   }
@@ -76,12 +78,17 @@ export function getRuntimeConfigurationErrors(
     SANDBOX_ACCESS_CREDENTIAL_NAMES.length;
   const hasSandboxOidcCredentials = isConfigured(environment.VERCEL_OIDC_TOKEN);
 
-  if (configuredSandboxAccessCredentials > 0 && !hasSandboxAccessCredentials) {
+  if (
+    usesVercelSandbox &&
+    configuredSandboxAccessCredentials > 0 &&
+    !hasSandboxAccessCredentials
+  ) {
     errors.push(
       `${SANDBOX_ACCESS_CREDENTIAL_NAMES.join(", ")} must be configured together`,
     );
   }
   if (
+    usesVercelSandbox &&
     !isVercelDeployment &&
     !hasSandboxAccessCredentials &&
     !hasSandboxOidcCredentials
