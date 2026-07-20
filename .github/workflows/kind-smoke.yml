@@ -1,6 +1,7 @@
 name: kind multi-replica smoke
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - ".github/workflows/kind-smoke.yml"
