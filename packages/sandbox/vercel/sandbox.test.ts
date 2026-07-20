@@ -1,4 +1,12 @@
-import { beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 
 const portDomains = new Map<number, string>();
 const missingPorts = new Set<number>();
@@ -41,6 +49,8 @@ const updateNetworkPolicyCalls: Array<Record<string, unknown>> = [];
 const runCommandCalls: MockRunCommandParams[] = [];
 const writeFilesCalls: Array<{ path: string; content: Buffer }[]> = [];
 let readFileToBufferResult: Buffer | null = Buffer.from("");
+let createFailure: Error | undefined;
+let getFailure: Error | undefined;
 
 let runCommandMock = async (
   _params?: MockRunCommandParams,
@@ -52,6 +62,11 @@ let runCommandMock = async (
 });
 let lastRunCommandEnv: Record<string, string> | undefined;
 let currentSessionStateFactory = (_name: string): MockSessionState => ({});
+const sandboxCredentialEnvironment = {
+  accessToken: process.env.VERCEL_SANDBOX_ACCESS_TOKEN,
+  teamId: process.env.VERCEL_SANDBOX_TEAM_ID,
+  projectId: process.env.VERCEL_SANDBOX_PROJECT_ID,
+};
 
 function domainForPort(port: number): string {
   if (missingPorts.has(port)) {
@@ -135,12 +150,18 @@ mock.module("@vercel/sandbox", () => ({
   Sandbox: {
     create: async (params: Record<string, unknown>) => {
       createCalls.push(params);
+      if (createFailure) {
+        throw createFailure;
+      }
       return createMockSandboxSdk(
         typeof params.name === "string" ? params.name : "generated-sandbox",
       );
     },
     get: async (params: Record<string, unknown>) => {
       getCalls.push(params);
+      if (getFailure) {
+        throw getFailure;
+      }
       const sandboxName =
         typeof params.name === "string" ? params.name : "loaded-sandbox";
       return createMockSandboxSdk(sandboxName);
@@ -155,12 +176,17 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  delete process.env.VERCEL_SANDBOX_ACCESS_TOKEN;
+  delete process.env.VERCEL_SANDBOX_TEAM_ID;
+  delete process.env.VERCEL_SANDBOX_PROJECT_ID;
   createCalls.length = 0;
   getCalls.length = 0;
   updateNetworkPolicyCalls.length = 0;
   runCommandCalls.length = 0;
   writeFilesCalls.length = 0;
   readFileToBufferResult = Buffer.from("");
+  createFailure = undefined;
+  getFailure = undefined;
   portDomains.clear();
   missingPorts.clear();
   portDomains.set(80, "https://sbx-80.vercel.run");
@@ -172,6 +198,26 @@ beforeEach(() => {
   });
   lastRunCommandEnv = undefined;
   currentSessionStateFactory = () => ({});
+});
+
+afterAll(() => {
+  if (sandboxCredentialEnvironment.accessToken === undefined) {
+    delete process.env.VERCEL_SANDBOX_ACCESS_TOKEN;
+  } else {
+    process.env.VERCEL_SANDBOX_ACCESS_TOKEN =
+      sandboxCredentialEnvironment.accessToken;
+  }
+  if (sandboxCredentialEnvironment.teamId === undefined) {
+    delete process.env.VERCEL_SANDBOX_TEAM_ID;
+  } else {
+    process.env.VERCEL_SANDBOX_TEAM_ID = sandboxCredentialEnvironment.teamId;
+  }
+  if (sandboxCredentialEnvironment.projectId === undefined) {
+    delete process.env.VERCEL_SANDBOX_PROJECT_ID;
+  } else {
+    process.env.VERCEL_SANDBOX_PROJECT_ID =
+      sandboxCredentialEnvironment.projectId;
+  }
 });
 
 describe("VercelSandbox.environmentDetails", () => {
@@ -313,6 +359,50 @@ describe("VercelSandbox persistence", () => {
         sandboxName: "session_123",
       }),
     );
+  });
+
+  test("passes explicit access credentials to create and connect", async () => {
+    process.env.VERCEL_SANDBOX_ACCESS_TOKEN = "sandbox-access-token";
+    process.env.VERCEL_SANDBOX_TEAM_ID = "sandbox-team";
+    process.env.VERCEL_SANDBOX_PROJECT_ID = "sandbox-project";
+
+    await sandboxModule.VercelSandbox.create({ name: "session_create" });
+    await sandboxModule.VercelSandbox.connect("session_connect", {
+      remainingTimeout: 0,
+    });
+
+    const credentials = {
+      token: "sandbox-access-token",
+      teamId: "sandbox-team",
+      projectId: "sandbox-project",
+    };
+    expect(createCalls[0]).toEqual(expect.objectContaining(credentials));
+    expect(getCalls[0]).toEqual(expect.objectContaining(credentials));
+  });
+
+  test("redacts access credentials from create and connect errors", async () => {
+    const token = "sandbox-access-token-that-must-not-leak";
+    process.env.VERCEL_SANDBOX_ACCESS_TOKEN = token;
+    process.env.VERCEL_SANDBOX_TEAM_ID = "sandbox-team";
+    process.env.VERCEL_SANDBOX_PROJECT_ID = "sandbox-project";
+    createFailure = new Error(`create rejected token=${token}`);
+
+    try {
+      await sandboxModule.VercelSandbox.create({ name: "session_create" });
+      throw new Error("Expected create to fail");
+    } catch (error) {
+      expect(String(error)).toContain("[redacted]");
+      expect(String(error)).not.toContain(token);
+    }
+
+    getFailure = new Error(`connect rejected token=${token}`);
+    try {
+      await sandboxModule.VercelSandbox.connect("session_connect");
+      throw new Error("Expected connect to fail");
+    } catch (error) {
+      expect(String(error)).toContain("[redacted]");
+      expect(String(error)).not.toContain(token);
+    }
   });
 
   test("derives resumed expiresAt without the provider stop buffer", async () => {

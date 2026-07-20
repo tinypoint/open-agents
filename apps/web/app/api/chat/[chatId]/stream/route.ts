@@ -7,6 +7,7 @@ import {
 import type { WebAgentUIMessage } from "@/app/types";
 import { updateChatActiveStreamId } from "@/lib/db/sessions";
 import { createCancelableReadableStream } from "@/lib/chat/create-cancelable-readable-stream";
+import { serverLog } from "@open-agents/shared/lib/server-logger";
 
 type RouteContext = {
   params: Promise<{ chatId: string }>;
@@ -90,6 +91,12 @@ export async function GET(request: Request, context: RouteContext) {
     });
     const tailIndex = await readable.getTailIndex();
     const stream = createCancelableReadableStream(readable);
+    serverLog("info", "chat.workflow.stream_resumed", {
+      chatId,
+      runId,
+      startIndex: parsedStartIndex.startIndex,
+      tailIndex,
+    });
 
     return createUIMessageStreamResponse({
       stream,

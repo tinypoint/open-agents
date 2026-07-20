@@ -1,5 +1,6 @@
 import { isToolUIPart, type LanguageModelUsage, type UIMessageChunk } from "ai";
 import type { SandboxState, Sandbox } from "@open-agents/sandbox";
+import { serverLog } from "@open-agents/shared/lib/server-logger";
 import type { WebAgentUIMessage } from "@/app/types";
 import type { AutoCommitResult } from "@/lib/chat/auto-commit-direct";
 import type { AutoCreatePrResult } from "@/lib/chat/auto-pr-direct";
@@ -307,10 +308,11 @@ export async function claimActiveStream(
     try {
       const ok = await claimChatActiveStreamId(chatId, workflowRunId);
       if (!ok) {
-        console.warn(
-          "[workflow] activeStreamId slot owned by a different run:",
-          { chatId, workflowRunId },
-        );
+        serverLog("warn", "chat.workflow.claim_conflict", {
+          chatId,
+          runId: workflowRunId,
+          claimSource: "workflow_step",
+        });
         return "conflict";
       }
       if (writable && messageId) {
@@ -324,7 +326,12 @@ export async function claimActiveStream(
       return "claimed";
     } catch (error) {
       if (attempt === ACTIVE_STREAM_CLAIM_MAX_ATTEMPTS) {
-        console.error("[workflow] Failed to claim activeStreamId:", error);
+        serverLog("error", "chat.workflow.claim_failed", {
+          chatId,
+          runId: workflowRunId,
+          attempts: ACTIVE_STREAM_CLAIM_MAX_ATTEMPTS,
+          error,
+        });
         if (writable && messageId) {
           const writer = writable.getWriter();
           try {

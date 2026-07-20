@@ -88,7 +88,7 @@ export function mergeProviderOptions(
 }
 
 export interface GatewayConfig {
-  baseURL: string;
+  baseURL?: string;
   apiKey: string;
 }
 
@@ -99,7 +99,54 @@ export interface GatewayOptions {
   appUrl?: string;
 }
 
+interface GatewayProviderOptions {
+  config?: GatewayConfig;
+  appName?: string;
+  appUrl?: string;
+}
+
 export type { GatewayModelId, LanguageModel, JSONValue };
+
+export function resolveGatewayConfig(
+  environment: NodeJS.ProcessEnv = process.env,
+): GatewayConfig | undefined {
+  const apiKey = environment.AI_GATEWAY_API_KEY?.trim();
+  const baseURL = environment.AI_GATEWAY_BASE_URL?.trim();
+
+  if (baseURL && !apiKey) {
+    throw new Error(
+      "AI_GATEWAY_API_KEY is required when AI_GATEWAY_BASE_URL is configured",
+    );
+  }
+  if (!apiKey) {
+    return undefined;
+  }
+
+  return {
+    apiKey,
+    ...(baseURL ? { baseURL } : {}),
+  };
+}
+
+export function createConfiguredGatewayProvider(
+  options: GatewayProviderOptions = {},
+) {
+  const { config, appName, appUrl } = options;
+  const resolvedConfig = config ?? resolveGatewayConfig();
+  const headers = {
+    "http-referer":
+      appUrl ??
+      process.env.APP_URL ??
+      process.env.NEXT_PUBLIC_APP_URL ??
+      "https://open-agents.dev",
+    "x-title": appName ?? "Open Agents",
+  };
+
+  return createGateway({
+    ...resolvedConfig,
+    headers,
+  });
+}
 
 export function shouldApplyOpenAIReasoningDefaults(modelId: string): boolean {
   return modelId.startsWith("openai/gpt-5");
@@ -175,18 +222,11 @@ export function gateway(
 ): LanguageModel {
   const { config, providerOptionsOverrides, appName, appUrl } = options;
 
-  const attributionHeaders = {
-    "http-referer": appUrl ?? "https://open-agents.dev",
-    "x-title": appName ?? "Open Agents",
-  };
-
-  const baseGateway = config
-    ? createGateway({
-        baseURL: config.baseURL,
-        apiKey: config.apiKey,
-        headers: attributionHeaders,
-      })
-    : createGateway({ headers: attributionHeaders });
+  const baseGateway = createConfiguredGatewayProvider({
+    config,
+    appName,
+    appUrl,
+  });
 
   let model: LanguageModel = baseGateway(modelId);
 

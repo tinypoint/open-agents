@@ -27,8 +27,37 @@ const {
   gateway,
   getProviderOptionsForModel,
   mergeProviderOptions,
+  resolveGatewayConfig,
   shouldApplyOpenAIReasoningDefaults,
 } = await import("./models");
+
+describe("gateway environment configuration", () => {
+  test("uses an explicit API key and optional custom endpoint", () => {
+    expect(
+      resolveGatewayConfig({
+        AI_GATEWAY_API_KEY: " gateway-key ",
+        AI_GATEWAY_BASE_URL: " https://gateway.example.com/v1/ai ",
+      }),
+    ).toEqual({
+      apiKey: "gateway-key",
+      baseURL: "https://gateway.example.com/v1/ai",
+    });
+  });
+
+  test("allows the default gateway endpoint with an API key", () => {
+    expect(resolveGatewayConfig({ AI_GATEWAY_API_KEY: "gateway-key" })).toEqual(
+      { apiKey: "gateway-key" },
+    );
+  });
+
+  test("rejects a custom endpoint without credentials", () => {
+    expect(() =>
+      resolveGatewayConfig({
+        AI_GATEWAY_BASE_URL: "https://gateway.example.com/v1/ai",
+      }),
+    ).toThrow("AI_GATEWAY_API_KEY is required");
+  });
+});
 
 describe("shouldApplyOpenAIReasoningDefaults", () => {
   test("returns true for existing GPT-5 variants", () => {

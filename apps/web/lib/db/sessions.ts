@@ -1,6 +1,6 @@
 import type { SandboxState } from "@open-agents/sandbox";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { db } from "./client";
+import { db } from "./client.ts";
 import {
   chatMessages,
   chatReads,
@@ -12,7 +12,7 @@ import {
   type NewShare,
   sessions,
   shares,
-} from "./schema";
+} from "./schema.ts";
 
 export function normalizeLegacySandboxState(
   sandboxState: unknown,

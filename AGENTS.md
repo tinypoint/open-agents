@@ -28,7 +28,16 @@ pnpm --dir apps/web db:generate   # Creates a new .sql migration file
 
 Commit the generated `.sql` file alongside the schema change. **Do not use `db:push`** except for local throwaway databases.
 
-Migrations run automatically during `pnpm build` (via `lib/db/migrate.ts`), so every Vercel deploy — both preview and production — applies pending migrations to its own database.
+Migrations are an explicit release action via `pnpm --dir apps/web db:migrate:apply`; `pnpm build` never connects to a database. Run migrations before rolling out a new application version.
+
+Workflow PostgreSQL schema setup is also explicit and idempotent via `pnpm --dir apps/web workflow:db:bootstrap`. Do not run either migration command from image build or application startup.
+
+For container releases, build the dedicated non-root `migrator` Docker target.
+Its fixed entrypoint accepts `app` or `workflow`; run one Kubernetes Job at a
+time and wait for both idempotent operations before deploying application Pods.
+Do not put migrations in application startup or per-Pod init containers. Run
+`pnpm --dir apps/web release:migrator:check` to verify that both applications'
+SQL migration payloads are present.
 
 ### Environment isolation
 

@@ -29,10 +29,9 @@ type ErrorWithCause = {
   cause?: unknown;
 };
 
-const url = process.env.POSTGRES_URL;
+const url = process.env.POSTGRES_URL?.trim();
 if (!url) {
-  console.log("POSTGRES_URL not set — skipping migrations");
-  process.exit(0);
+  throw new Error("POSTGRES_URL is required to apply application migrations");
 }
 
 const client = postgres(url, { max: 1 });

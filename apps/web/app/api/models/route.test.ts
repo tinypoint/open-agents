@@ -30,8 +30,10 @@ function getRequestUrl(input: RequestInfo | URL): string {
   return input.url;
 }
 
-mock.module("ai", () => ({
-  gateway: {
+mock.module("ai", () => ({}));
+
+mock.module("@open-agents/agent", () => ({
+  createConfiguredGatewayProvider: () => ({
     getAvailableModels: async () => {
       if (gatewayError) {
         throw gatewayError;
@@ -39,7 +41,7 @@ mock.module("ai", () => ({
 
       return { models: gatewayModels };
     },
-  },
+  }),
 }));
 
 mock.module("server-only", () => ({}));

@@ -10,7 +10,9 @@
     "typecheck": "turbo typecheck",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "ci": "pnpm check && pnpm typecheck && pnpm test:isolated && pnpm --dir apps/web db:check",
+    "helm:check": "node scripts/check-helm-chart.ts",
+    "k8s:smoke": "deploy/kind/smoke.sh",
+    "ci": "pnpm check && pnpm typecheck && pnpm test:isolated && pnpm --dir apps/web db:check && pnpm --dir apps/web release:migrator:check && pnpm helm:check",
     "test:isolated": "node scripts/test-isolated.ts",
     "test:verbose": "bun test --reporter=junit --reporter-outfile /dev/stdout"
   },

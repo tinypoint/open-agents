@@ -1,0 +1,178 @@
+replicaCount: 3
+
+image:
+  repository: ghcr.io/vercel-labs/open-agents
+  tag: "0.1.0"
+  digest: ""
+  pullPolicy: IfNotPresent
+
+migratorImage:
+  repository: ghcr.io/vercel-labs/open-agents-migrator
+  tag: "0.1.0"
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: open-agents.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  # nginx SSE example (copy only when using ingress-nginx):
+  # annotations:
+  #   nginx.ingress.kubernetes.io/proxy-buffering: "off"
+  #   nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  #   nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+
+config:
+  appUrl: https://open-agents.example.com
+  nextPublicAppUrl: https://open-agents.example.com
+  aiGatewayBaseUrl: ""
+  workflowTargetWorld: "@workflow/world-postgres"
+  workflowPostgresJobPrefix: open-agents
+  workflowPostgresWorkerConcurrency: 10
+  workflowPostgresMaxPoolSize: 12
+  readinessTimeoutMs: 3000
+  rateLimitTimeoutMs: 3000
+  openAgentsResourceProfile: ""
+  vercelSandboxBaseSnapshotId: ""
+
+sandbox:
+  # accessToken is recommended for Kubernetes; oidc preserves Vercel-managed
+  # and explicitly rotated OIDC deployments.
+  authMode: accessToken
+  teamId: ""
+  projectId: ""
+
+secret:
+  # This chart never creates a Secret. Create this object before helm install.
+  existingSecret: open-agents-secrets
+  keys:
+    postgresUrl: POSTGRES_URL
+    workflowPostgresUrl: WORKFLOW_POSTGRES_URL
+    redisUrl: REDIS_URL
+    betterAuthSecret: BETTER_AUTH_SECRET
+    aiGatewayApiKey: AI_GATEWAY_API_KEY
+    vercelSandboxAccessToken: VERCEL_SANDBOX_ACCESS_TOKEN
+    vercelOidcToken: VERCEL_OIDC_TOKEN
+    vercelAppClientSecret: VERCEL_APP_CLIENT_SECRET
+    githubClientSecret: GITHUB_CLIENT_SECRET
+    githubAppId: GITHUB_APP_ID
+    githubAppPrivateKey: GITHUB_APP_PRIVATE_KEY
+    githubWebhookSecret: GITHUB_WEBHOOK_SECRET
+    nextPublicVercelAppClientId: NEXT_PUBLIC_VERCEL_APP_CLIENT_ID
+    nextPublicGithubClientId: NEXT_PUBLIC_GITHUB_CLIENT_ID
+    nextPublicGithubAppSlug: NEXT_PUBLIC_GITHUB_APP_SLUG
+
+extraEnv: []
+extraEnvFrom: []
+
+observability:
+  # Structured JSON logs are written to stdout/stderr. This chart does not
+  # install a log collector, metrics exporter, or Prometheus resources.
+  serviceName: open-agents
+  deploymentVersion: "0.1.0"
+  readinessFailureLogThrottleSeconds: 60
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    cpu: "2"
+    memory: 4Gi
+
+migrations:
+  enabled: true
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+probes:
+  startup:
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 60
+  readiness:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 60
+preStopDelaySeconds: 15
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 20
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+  behavior: {}
+
+topologySpreadConstraints:
+  enabled: true
+  maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+  whenUnsatisfiable: ScheduleAnyway
+
+affinity: {}
+nodeSelector: {}
+tolerations: []
+
+networkPolicy:
+  enabled: true
+  # append keeps the safe default egress rules and adds additionalEgress.
+  # replace emits only additionalEgress and can easily break the application.
+  egressMode: append
+  additionalEgress: []

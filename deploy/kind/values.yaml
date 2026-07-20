@@ -1,0 +1,54 @@
+replicaCount: 3
+
+image:
+  repository: open-agents-smoke
+  tag: test
+  pullPolicy: Never
+
+migratorImage:
+  repository: open-agents-migrator-smoke
+  tag: test
+  pullPolicy: Never
+
+config:
+  appUrl: http://smoke-open-agents.open-agents-smoke.svc.cluster.local
+  nextPublicAppUrl: http://smoke-open-agents.open-agents-smoke.svc.cluster.local
+  workflowTargetWorld: "@workflow/world-postgres"
+  workflowPostgresJobPrefix: open-agents-kind-smoke
+  workflowPostgresWorkerConcurrency: 4
+  workflowPostgresMaxPoolSize: 6
+
+sandbox:
+  authMode: oidc
+
+secret:
+  existingSecret: open-agents-smoke-secrets
+
+# The internal endpoint does not exist unless the test-only token is explicitly
+# injected. Default chart values never configure K8S_SMOKE_TOKEN.
+extraEnv:
+  - name: K8S_SMOKE_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: open-agents-smoke-secrets
+        key: K8S_SMOKE_TOKEN
+
+autoscaling:
+  enabled: false
+
+observability:
+  deploymentVersion: kind-smoke
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+preStopDelaySeconds: 0

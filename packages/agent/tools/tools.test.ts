@@ -21,6 +21,8 @@ mock.module("ai", () => {
 
   return {
     tool: <T extends Record<string, unknown>>(definition: T) => definition,
+    createGateway: () => gateway,
+    defaultSettingsMiddleware: () => ({}),
     gateway,
     stepCountIs: (count: number) => ({ count }),
     ToolLoopAgent: MockToolLoopAgent,
@@ -45,6 +47,7 @@ mock.module("ai", () => {
         typeof candidate.type === "string" && candidate.type.startsWith("tool-")
       );
     },
+    wrapLanguageModel: ({ model }: { model: unknown }) => model,
   };
 });
 

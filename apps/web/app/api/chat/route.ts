@@ -19,6 +19,7 @@ import {
 } from "@/lib/db/sessions";
 import { createCancelableReadableStream } from "@/lib/chat/create-cancelable-readable-stream";
 import { getServerSession } from "@/lib/session/get-server-session";
+import { serverLog } from "@open-agents/shared/lib/server-logger";
 import {
   isManagedTemplateTrialUser,
   MANAGED_TEMPLATE_TRIAL_MESSAGE_LIMIT,
@@ -150,7 +151,19 @@ export async function POST(req: Request) {
       assistantId: generateId(),
       maxSteps: 500,
     },
-  ]);
+  ]).catch((error) => {
+    serverLog("error", "chat.workflow.start_failed", {
+      chatId,
+      sessionId,
+      error,
+    });
+    throw error;
+  });
+  serverLog("info", "chat.workflow.started", {
+    chatId,
+    sessionId,
+    runId: run.runId,
+  });
 
   // Idempotently claim the activeStreamId slot for the workflow we just
   // started. This succeeds both when the slot is still null and when the
@@ -158,6 +171,12 @@ export async function POST(req: Request) {
   const claimed = await claimChatActiveStreamId(chatId, run.runId);
 
   if (!claimed) {
+    serverLog("warn", "chat.workflow.claim_conflict", {
+      chatId,
+      sessionId,
+      runId: run.runId,
+      claimSource: "request",
+    });
     // Another request or workflow run owns the slot — cancel our duplicate.
     try {
       const { getRun } = await import("workflow/api");
@@ -214,6 +233,11 @@ async function reconcileExistingActiveStream(
       const existingRun = getRun(currentStreamId);
       const status = await existingRun.status;
       if (status === "running" || status === "pending") {
+        serverLog("info", "chat.workflow.reconnected", {
+          chatId,
+          runId: currentStreamId,
+          status,
+        });
         return {
           action: "resume",
           runId: currentStreamId,
@@ -239,7 +263,14 @@ async function reconcileExistingActiveStream(
     currentStreamId = latestChat?.activeStreamId ?? null;
   }
 
-  return currentStreamId ? { action: "conflict" } : { action: "ready" };
+  if (currentStreamId) {
+    serverLog("warn", "chat.workflow.reconnect_conflict", {
+      chatId,
+      runId: currentStreamId,
+    });
+    return { action: "conflict" };
+  }
+  return { action: "ready" };
 }
 
 async function persistLatestUserMessage(

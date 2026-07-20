@@ -1,0 +1,23 @@
+Open Agents has been installed.
+
+Operations runbook: docs/runbooks/kubernetes-operations.md
+
+1. Confirm both pre-install/pre-upgrade migration Jobs completed. A failed hook
+   blocks the release and is retained for inspection.
+2. Confirm the existing Secret {{ .Values.secret.existingSecret | quote }} has
+   every key documented in the chart README.
+3. Check rollout and probes:
+
+   kubectl rollout status deployment/{{ include "open-agents.fullname" . }} -n {{ .Release.Namespace }}
+   kubectl get pods,hpa,pdb -n {{ .Release.Namespace }}
+
+{{- if .Values.ingress.enabled }}
+Ingress hosts:
+{{- range .Values.ingress.hosts }}
+  https://{{ .host }}
+{{- end }}
+{{- else }}
+Ingress is disabled. Port-forward the service for a smoke check:
+
+  kubectl port-forward service/{{ include "open-agents.fullname" . }} 3000:{{ .Values.service.port }} -n {{ .Release.Namespace }}
+{{- end }}

@@ -4,6 +4,7 @@ import {
   requireOwnedChatById,
 } from "@/app/api/chat/_lib/chat-context";
 import type { WebAgentUIMessage } from "@/app/types";
+import { serverLog } from "@open-agents/shared/lib/server-logger";
 import {
   compareAndSetChatActiveStreamId,
   createChatMessageIfNotExists,
@@ -50,11 +51,16 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const run = getRun(chat.activeStreamId);
     await run.cancel();
+    serverLog("info", "chat.workflow.stopped", {
+      chatId,
+      runId: chat.activeStreamId,
+    });
   } catch (error) {
-    console.error(
-      `[workflow] Failed to cancel workflow run for chat ${chatId}:`,
+    serverLog("error", "chat.workflow.stop_failed", {
+      chatId,
+      runId: chat.activeStreamId,
       error,
-    );
+    });
     return Response.json(
       { error: "Failed to cancel workflow run" },
       { status: 500 },
@@ -69,10 +75,11 @@ export async function POST(request: Request, context: RouteContext) {
     chat.activeStreamId,
     null,
   ).catch((err: unknown) => {
-    console.error(
-      `[workflow] Failed to clear activeStreamId for chat ${chatId}:`,
-      err,
-    );
+    serverLog("error", "chat.workflow.stop_clear_failed", {
+      chatId,
+      runId: chat.activeStreamId,
+      error: err,
+    });
   });
 
   return Response.json({ success: true });

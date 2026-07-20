@@ -22,6 +22,7 @@ import { getSessionById, updateSession } from "@/lib/db/sessions";
 import { isSandboxActive } from "@/lib/sandbox/utils";
 import { getServerSession } from "@/lib/session/get-server-session";
 import { isSafeBranchName } from "@/lib/git/helpers";
+import { resolveAppUrl as resolveConfiguredAppUrl } from "@/lib/app-url";
 
 // ---------------------------------------------------------------------------
 // types
@@ -52,13 +53,7 @@ export interface GeneratePrContentResult {
 // ---------------------------------------------------------------------------
 
 function resolveAppBaseUrl(): string | undefined {
-  const vercelUrl = process.env.VERCEL_URL;
-  if (vercelUrl) {
-    return vercelUrl.startsWith("http") ? vercelUrl : `https://${vercelUrl}`;
-  }
-  return process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
-    : undefined;
+  return resolveConfiguredAppUrl() ?? undefined;
 }
 
 function isMergeMethod(value: unknown): value is MergeMethod {

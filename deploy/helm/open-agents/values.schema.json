@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "image",
+    "migratorImage",
+    "secret",
+    "config",
+    "sandbox",
+    "observability"
+  ],
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 3 },
+    "image": { "$ref": "#/definitions/image" },
+    "migratorImage": { "$ref": "#/definitions/image" },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "secret": {
+      "type": "object",
+      "required": ["existingSecret", "keys"],
+      "properties": {
+        "existingSecret": { "type": "string", "minLength": 1 },
+        "keys": {
+          "type": "object",
+          "required": [
+            "postgresUrl",
+            "workflowPostgresUrl",
+            "redisUrl",
+            "betterAuthSecret",
+            "aiGatewayApiKey",
+            "vercelSandboxAccessToken",
+            "vercelOidcToken",
+            "vercelAppClientSecret",
+            "githubClientSecret",
+            "githubAppId",
+            "githubAppPrivateKey",
+            "githubWebhookSecret",
+            "nextPublicVercelAppClientId",
+            "nextPublicGithubClientId",
+            "nextPublicGithubAppSlug"
+          ],
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "appUrl",
+        "nextPublicAppUrl",
+        "workflowTargetWorld",
+        "workflowPostgresJobPrefix",
+        "workflowPostgresWorkerConcurrency",
+        "workflowPostgresMaxPoolSize"
+      ],
+      "properties": {
+        "appUrl": { "type": "string", "format": "uri" },
+        "nextPublicAppUrl": { "type": "string", "format": "uri" },
+        "workflowTargetWorld": { "const": "@workflow/world-postgres" },
+        "workflowPostgresJobPrefix": { "type": "string", "minLength": 1 },
+        "workflowPostgresWorkerConcurrency": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "workflowPostgresMaxPoolSize": { "type": "integer", "minimum": 3 }
+      }
+    },
+    "sandbox": {
+      "type": "object",
+      "required": ["authMode", "teamId", "projectId"],
+      "properties": {
+        "authMode": {
+          "type": "string",
+          "enum": ["accessToken", "oidc"]
+        },
+        "teamId": { "type": "string" },
+        "projectId": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "authMode": { "const": "accessToken" } }
+          },
+          "then": {
+            "properties": {
+              "teamId": { "minLength": 1 },
+              "projectId": { "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "observability": {
+      "type": "object",
+      "required": [
+        "serviceName",
+        "deploymentVersion",
+        "readinessFailureLogThrottleSeconds"
+      ],
+      "properties": {
+        "serviceName": { "type": "string", "minLength": 1 },
+        "deploymentVersion": { "type": "string", "minLength": 1 },
+        "readinessFailureLogThrottleSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "terminationGracePeriodSeconds": { "type": "integer", "minimum": 30 },
+    "preStopDelaySeconds": { "type": "integer", "minimum": 0 },
+    "autoscaling": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 3 },
+        "maxReplicas": { "type": "integer", "minimum": 3 },
+        "targetCPUUtilizationPercentage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "targetMemoryUtilizationPercentage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minAvailable": { "type": ["integer", "string"] }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "egressMode": { "type": "string", "enum": ["append", "replace"] },
+        "additionalEgress": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  },
+  "definitions": {
+    "image": {
+      "type": "object",
+      "required": ["repository", "tag", "digest", "pullPolicy"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "not": { "enum": ["latest"] }
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^$|^sha256:[a-fA-F0-9]{64}$"
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      }
+    }
+  }
+}

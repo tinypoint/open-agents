@@ -58,7 +58,42 @@ See `apps/web/.env.example` for the full list. Summary:
 ```env
 POSTGRES_URL=
 BETTER_AUTH_SECRET=
+APP_URL=http://localhost:3000
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+AI_GATEWAY_API_KEY=
+WORKFLOW_TARGET_WORLD=@workflow/world-postgres
+WORKFLOW_POSTGRES_URL=
+# Choose one Vercel Sandbox authentication mode outside Vercel:
+VERCEL_SANDBOX_ACCESS_TOKEN=
+VERCEL_SANDBOX_TEAM_ID=
+VERCEL_SANDBOX_PROJECT_ID=
+# Or: VERCEL_OIDC_TOKEN=
 ```
+
+- `APP_URL` / `NEXT_PUBLIC_APP_URL`: canonical public origin. Set both to the
+  same value for non-Vercel deployments. `NEXT_PUBLIC_APP_URL` is embedded in
+  browser assets at build time.
+- `AI_GATEWAY_API_KEY`: required when the app is not using Vercel OIDC.
+- `AI_GATEWAY_BASE_URL`: optional custom AI Gateway endpoint.
+- `WORKFLOW_TARGET_WORLD`: use `@workflow/world-postgres` for long-running,
+  self-hosted deployments. World selection happens at runtime; the production
+  build does not need database credentials.
+- `WORKFLOW_POSTGRES_URL`: durable Workflow event, stream, and queue database.
+  It is checked independently from `POSTGRES_URL`, even when both values point
+  to the same PostgreSQL instance.
+- `WORKFLOW_POSTGRES_JOB_PREFIX`: Graphile Worker job-name namespace; use a
+  stable, application-specific value such as `open-agents`.
+- `WORKFLOW_POSTGRES_WORKER_CONCURRENCY`: jobs handled concurrently by each app
+  process. Set it explicitly in Kubernetes; this repo recommends a conservative
+  per-Pod value of `10`. The SDK itself defaults to `50` when it is omitted.
+- `WORKFLOW_POSTGRES_MAX_POOL_SIZE`: per-process Workflow PostgreSQL pool size.
+  It must be at least worker concurrency plus two; use `12` with the recommended
+  per-Pod concurrency of `10`.
+- For Vercel Sandbox outside Vercel, configure the complete
+  `VERCEL_SANDBOX_ACCESS_TOKEN` / `VERCEL_SANDBOX_TEAM_ID` /
+  `VERCEL_SANDBOX_PROJECT_ID` triple, or use `VERCEL_OIDC_TOKEN`. Partial access
+  credentials are rejected and production readiness fails when neither mode is
+  available.
 
 ### Required for sign-in (Vercel OAuth)
 
@@ -90,11 +125,81 @@ VERCEL_SANDBOX_BASE_SNAPSHOT_ID=
 ELEVENLABS_API_KEY=
 ```
 
-- `REDIS_URL` / `KV_URL`: optional skills metadata cache (falls back to in-memory when not configured).
+- `REDIS_URL` / `KV_URL`: optional in development; required in production for cross-instance rate limiting and shared metadata caching.
 - `OPEN_AGENTS_RESOURCE_PROFILE`: optional deployment resource profile. Set to `hobby` to use Hobby-compatible defaults for chat and sandbox resources; leave unset for standard behavior.
 - `VERCEL_PROJECT_PRODUCTION_URL` / `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL`: canonical production URL for metadata and some callback behavior.
 - `VERCEL_SANDBOX_BASE_SNAPSHOT_ID`: optional base snapshot for fresh sandboxes. If unset, sandboxes start from Vercel's standard Sandbox runtime. Use a snapshot created in/accessible to your own Vercel scope.
 - `ELEVENLABS_API_KEY`: voice transcription.
+
+## Build and run the production container
+
+The production image uses the Next.js standalone output, runs as the non-root
+`node` user, and never runs database migrations while building or starting.
+
+```bash
+docker build -t open-agents .
+docker run --rm -p 3000:3000 --env-file apps/web/.env.local open-agents
+```
+
+Build the dedicated release image once and run its two explicit commands before
+rolling out a new application version:
+
+```bash
+docker build --target migrator -t open-agents-migrator .
+docker run --rm -e POSTGRES_URL open-agents-migrator app
+docker run --rm -e WORKFLOW_POSTGRES_URL open-agents-migrator workflow
+```
+
+The `migrator` target uses Node 24 and the frozen lockfile dependency graph. It
+runs as the non-root `node` user and contains both the application's TypeScript
+and SQL migrations and the Workflow bootstrap package, including its published
+`src/drizzle/migrations` payload. This content stays out of the final standalone
+runtime image. Its entrypoint only accepts `app` or `workflow`, so Kubernetes
+Jobs can set `args: ["app"]` or `args: ["workflow"]` without a shell wrapper.
+
+Both operations are idempotent and safe to retry after a failed Job. A release
+must create only one migration Job at a time and wait for both operations to
+complete before rolling out application Pods; do not run migrations in an
+initContainer on every replica. Missing connection configuration is a hard
+failure. Neither image build nor application startup connects to or migrates a
+database. Each long-running Next.js process starts its PostgreSQL World worker
+through server instrumentation.
+
+For local administration, the equivalent explicit commands remain available:
+
+```bash
+pnpm --dir apps/web db:migrate:apply
+pnpm --dir apps/web workflow:db:bootstrap
+```
+
+Check the release payload without Docker with:
+
+```bash
+pnpm --dir apps/web release:migrator:check
+```
+
+With a reachable PostgreSQL instance, verify that two independent Node
+processes observe the same durable Workflow stream:
+
+```bash
+pnpm --dir apps/web workflow:db:bootstrap
+pnpm --dir apps/web workflow:smoke:multiprocess
+```
+
+Container probes are exposed at:
+
+- `/api/health/live`: process liveness only.
+- `/api/health/ready`: validates required runtime configuration and separately
+  probes business PostgreSQL, Workflow PostgreSQL, and Redis. It never creates
+  or migrates database schema.
+
+For a multi-replica Kubernetes deployment, use the production-ready
+[Open Agents Helm chart](deploy/helm/open-agents/README.md). It includes
+availability and autoscaling defaults, security contexts, health probes,
+controller-neutral ingress, honest external-service network policy defaults,
+and ordered release migration Jobs backed only by an existing Secret.
+Production release, recovery, database, queue, alerting, and incident procedures
+are in the [Kubernetes operations runbook](docs/runbooks/kubernetes-operations.md).
 
 ## Deploy your own copy on Vercel
 

@@ -55,6 +55,8 @@ export function resolvePullRequestAppBaseUrl(
 ): string | null {
   const candidates = [
     appBaseUrl,
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
     process.env.VERCEL_URL,
     process.env.VERCEL_ENV === "production"
       ? process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL

@@ -5,6 +5,7 @@
   "ignorePatterns": [
     ".agents/skills/**",
     "apps/web/components/ui/**",
+    "deploy/helm/**/templates/**",
     "**/*.md",
   ],
   "arrowParens": "always",

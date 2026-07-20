@@ -6,6 +6,7 @@ import type {
 } from "better-auth/social-providers";
 import { nanoid } from "nanoid";
 import { deriveAuthUsername } from "@/lib/auth/username";
+import { resolveAppUrl } from "@/lib/app-url";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 
@@ -39,10 +40,7 @@ function getWildcardHostPattern(host: string): string | null {
 }
 
 function getAuthBaseURLFallback(): string | undefined {
-  return (
-    process.env.BETTER_AUTH_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined)
-  );
+  return process.env.BETTER_AUTH_URL ?? resolveAppUrl() ?? undefined;
 }
 
 function getAllowedAuthHosts(): string[] {
@@ -50,6 +48,8 @@ function getAllowedAuthHosts(): string[] {
 
   for (const value of [
     process.env.BETTER_AUTH_URL,
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
     process.env.VERCEL_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
     process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,

@@ -1,4 +1,5 @@
 import { Sandbox as VercelSandboxSDK } from "@vercel/sandbox";
+import { serverLog } from "@open-agents/shared/lib/server-logger";
 import type { Dirent } from "fs";
 import type {
   ExecResult,
@@ -12,6 +13,10 @@ import type {
   VercelSandboxConfig,
   VercelSandboxConnectConfig,
 } from "./config.ts";
+import {
+  resolveVercelSandboxAccessCredentials,
+  sanitizeVercelSandboxCredentialError,
+} from "./credentials.ts";
 import type { VercelState } from "./state.ts";
 
 const MAX_OUTPUT_LENGTH = 50_000;
@@ -122,7 +127,10 @@ async function clearGitHubCredentialBrokeringBestEffort(
   try {
     await clearGitHubCredentialBrokering(sdk);
   } catch (error) {
-    console.warn("[VercelSandbox] failed to clear GitHub setup auth:", error);
+    serverLog("warn", "sandbox.provider.credential_cleanup_failed", {
+      provider: "vercel",
+      error,
+    });
   }
 }
 
@@ -537,8 +545,10 @@ ${hostLine}${portLines}${runtimeEnvLine}`;
 
     // Calculate SDK timeout with buffer for beforeStop hook.
     const sdkTimeout = effectiveTimeout + TIMEOUT_BUFFER_MS;
+    const credentials = resolveVercelSandboxAccessCredentials();
 
     const createBaseConfig = {
+      ...credentials,
       ...(name ? { name } : {}),
       resources: { vcpus },
       timeout: sdkTimeout,
@@ -548,20 +558,38 @@ ${hostLine}${portLines}${runtimeEnvLine}`;
       ...(ports && { ports }),
       ...(snapshotExpiration !== undefined && { snapshotExpiration }),
     };
+    const createSdk = async (
+      params: Parameters<typeof VercelSandboxSDK.create>[0],
+    ): Promise<VercelSandboxSDK> => {
+      try {
+        return await VercelSandboxSDK.create(params);
+      } catch (error) {
+        const sanitizedError = sanitizeVercelSandboxCredentialError(
+          error,
+          credentials?.token,
+        );
+        serverLog("error", "sandbox.provider.create_failed", {
+          provider: "vercel",
+          authenticationMode: credentials ? "access_token" : "oidc",
+          error: sanitizedError,
+        });
+        throw sanitizedError;
+      }
+    };
 
     let sdk: VercelSandboxSDK;
     if (restoreSnapshotId) {
-      sdk = await VercelSandboxSDK.create({
+      sdk = await createSdk({
         ...createBaseConfig,
         source: { type: "snapshot", snapshotId: restoreSnapshotId },
       });
     } else if (baseSnapshotId) {
-      sdk = await VercelSandboxSDK.create({
+      sdk = await createSdk({
         ...createBaseConfig,
         source: { type: "snapshot", snapshotId: baseSnapshotId },
       });
     } else if (source) {
-      sdk = await VercelSandboxSDK.create({
+      sdk = await createSdk({
         ...createBaseConfig,
         source: {
           type: "git",
@@ -570,7 +598,7 @@ ${hostLine}${portLines}${runtimeEnvLine}`;
         },
       });
     } else {
-      sdk = await VercelSandboxSDK.create(createBaseConfig);
+      sdk = await createSdk(createBaseConfig);
     }
 
     const workingDirectory = DEFAULT_WORKING_DIRECTORY;
@@ -716,10 +744,26 @@ ${hostLine}${portLines}${runtimeEnvLine}`;
       resume?: boolean;
     } = {},
   ): Promise<VercelSandbox> {
-    const sdk = await VercelSandboxSDK.get({
-      name: sandboxName,
-      resume: options.resume ?? false,
-    });
+    const credentials = resolveVercelSandboxAccessCredentials();
+    let sdk: VercelSandboxSDK;
+    try {
+      sdk = await VercelSandboxSDK.get({
+        ...credentials,
+        name: sandboxName,
+        resume: options.resume ?? false,
+      });
+    } catch (error) {
+      const sanitizedError = sanitizeVercelSandboxCredentialError(
+        error,
+        credentials?.token,
+      );
+      serverLog("error", "sandbox.provider.connect_failed", {
+        provider: "vercel",
+        authenticationMode: credentials ? "access_token" : "oidc",
+        error: sanitizedError,
+      });
+      throw sanitizedError;
+    }
     await syncGitHubCredentialBrokering(sdk, undefined);
     const session = sdk.currentSession();
 

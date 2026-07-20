@@ -1,0 +1,91 @@
+name: kind multi-replica smoke
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/kind-smoke.yml"
+      - "Dockerfile"
+      - "apps/web/**"
+      - "deploy/helm/open-agents/**"
+      - "deploy/kind/**"
+      - "packages/**"
+      - "scripts/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  push:
+    branches: [main, k8s]
+    paths:
+      - ".github/workflows/kind-smoke.yml"
+      - "Dockerfile"
+      - "apps/web/**"
+      - "deploy/helm/open-agents/**"
+      - "deploy/kind/**"
+      - "packages/**"
+      - "scripts/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+
+concurrency:
+  group: kind-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  failover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      KIND_VERSION: v0.27.0
+      KIND_SHA256: a6875aaea358acf0ac07786b1a6755d08fd640f4c79b7a2e46681cc13f49a04b
+      HELM_VERSION: v3.16.4
+      HELM_SHA256: fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179
+      KUBECONFORM_VERSION: v0.6.7
+      KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
+      KUBECTL_VERSION: v1.32.2
+      KUBECTL_SHA256: 4f6a959dcc5b702135f8354cc7109b542a2933c46b808b248a214c1f69f817ea
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install locked Kubernetes tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          install -d "$HOME/.local/bin"
+
+          curl -fsSLo /tmp/kind "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  /tmp/kind" | sha256sum --check --strict
+          install -m 0755 /tmp/kind "$HOME/.local/bin/kind"
+
+          curl -fsSLo /tmp/helm.tar.gz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  /tmp/helm.tar.gz" | sha256sum --check --strict
+          tar -xzf /tmp/helm.tar.gz -C /tmp
+          install -m 0755 /tmp/linux-amd64/helm "$HOME/.local/bin/helm"
+
+          curl -fsSLo /tmp/kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tar.gz" | sha256sum --check --strict
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
+          install -m 0755 /tmp/kubeconform "$HOME/.local/bin/kubeconform"
+
+          curl -fsSLo /tmp/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          echo "${KUBECTL_SHA256}  /tmp/kubectl" | sha256sum --check --strict
+          install -m 0755 /tmp/kubectl "$HOME/.local/bin/kubectl"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Validate Helm rendering
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          helm lint deploy/helm/open-agents --values deploy/kind/values.yaml
+          helm template smoke deploy/helm/open-agents --namespace open-agents-smoke \
+            --values deploy/kind/values.yaml \
+            | kubeconform -strict -summary
+
+      - name: Run three-replica Pod failover smoke
+        shell: bash
+        run: deploy/kind/smoke.sh

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { gateway } from "ai";
+import { createConfiguredGatewayProvider } from "@open-agents/agent";
 import { z } from "zod";
 import { filterDisabledModels } from "./model-availability";
 import type {
@@ -203,7 +203,8 @@ function addModelsDevMetadata(
 
 async function fetchGatewayModels(): Promise<GatewayModel[]> {
   try {
-    const { models } = await gateway.getAvailableModels();
+    const { models } =
+      await createConfiguredGatewayProvider().getAvailableModels();
     return models;
   } catch (error) {
     const models = getModelsFromGatewayError(error);
