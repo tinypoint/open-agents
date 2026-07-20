@@ -45,7 +45,7 @@ interface CreateSessionRequest {
   branch?: string;
   cloneUrl?: string;
   isNewBranch?: boolean;
-  sandboxType?: "vercel";
+  sandboxType?: "vercel" | "opensandbox";
   autoCommitPush?: boolean;
   autoCreatePr?: boolean;
   vercelProject?: VercelProjectSelection | null;
@@ -219,7 +219,11 @@ export async function POST(req: Request) {
     );
   }
 
-  if (body.sandboxType && body.sandboxType !== "vercel") {
+  if (
+    body.sandboxType &&
+    body.sandboxType !== "vercel" &&
+    body.sandboxType !== "opensandbox"
+  ) {
     return Response.json({ error: "Invalid sandbox type" }, { status: 400 });
   }
 
@@ -301,10 +305,13 @@ export async function POST(req: Request) {
     branch,
     cloneUrl,
     isNewBranch,
-    sandboxType = "vercel",
     autoCommitPush,
     autoCreatePr,
   } = body;
+  const sandboxType =
+    process.env.SANDBOX_PROVIDER === "opensandbox"
+      ? "opensandbox"
+      : (body.sandboxType ?? "vercel");
 
   let finalBranch = branch;
   if (isNewBranch) {
@@ -317,7 +324,7 @@ export async function POST(req: Request) {
 
     let resolvedVercelProject: VercelProjectSelection | null = null;
     const hasRepo = Boolean(repoOwner && repoName);
-    if (hasRepo && repoOwner && repoName) {
+    if (sandboxType === "vercel" && hasRepo && repoOwner && repoName) {
       if (explicitVercelProject) {
         const vercelToken = await getUserVercelToken(session.user.id);
         if (!vercelToken) {

@@ -55,7 +55,7 @@ export async function PATCH(req: Request) {
   const updates: UpdatePreferencesRequest = {};
 
   if (body.defaultSandboxType !== undefined) {
-    const validTypes = ["vercel"];
+    const validTypes: SandboxType[] = ["vercel", "opensandbox"];
     if (
       typeof body.defaultSandboxType !== "string" ||
       !validTypes.includes(body.defaultSandboxType)

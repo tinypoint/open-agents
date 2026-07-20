@@ -1,0 +1,59 @@
+opensandbox-controller:
+  controller:
+    image:
+      repository: opensandbox/controller
+      tag: v0.2.0
+    resources:
+      limits:
+        cpu: 500m
+        memory: 256Mi
+      requests:
+        cpu: 10m
+        memory: 64Mi
+    snapshot:
+      imageCommitterImage: opensandbox/image-committer:v0.1.1
+      containerdSocketPath: ""
+
+opensandbox-server:
+  server:
+    image:
+      repository: opensandbox/server
+      tag: v0.2.1
+    replicaCount: 1
+    env:
+      - name: OPENSANDBOX_INSECURE_SERVER
+        value: "YES"
+    resources:
+      limits:
+        cpu: "1"
+        memory: 1Gi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+
+  configToml: |
+    [server]
+    host = "0.0.0.0"
+    port = 80
+    api_key = ""
+
+    [log]
+    level = "INFO"
+
+    [runtime]
+    type = "kubernetes"
+    execd_image = "opensandbox/execd:v1.0.21"
+
+    [kubernetes]
+    kubeconfig_path = ""
+    namespace = "opensandbox"
+    informer_enabled = true
+    informer_resync_seconds = 300
+    informer_watch_timeout_seconds = 60
+    snapshot_create_timeout_seconds = 900
+    workload_provider = "batchsandbox"
+    batchsandbox_template_file = "/etc/opensandbox/example.batchsandbox-template.yaml"
+
+    [egress]
+    image = "opensandbox/egress:v1.1.4"
+    mode = "dns+nft"

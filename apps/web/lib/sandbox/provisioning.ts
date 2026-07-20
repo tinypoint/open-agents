@@ -69,7 +69,7 @@ function isSandboxState(value: unknown): value is SandboxState {
     typeof value === "object" &&
     value !== null &&
     "type" in value &&
-    value.type === "vercel"
+    (value.type === "vercel" || value.type === "opensandbox")
   );
 }
 
@@ -106,14 +106,32 @@ function buildSandboxSource(session: SessionRecord): SandboxState["source"] {
 
 function buildSandboxState(session: SessionRecord): SandboxState {
   const existingState = session.sandboxState;
-  const sandboxName =
-    getResumableSandboxName(existingState) ?? getSessionSandboxName(session.id);
   const source = buildSandboxSource(session);
+  const type =
+    isSandboxState(existingState) && existingState.type === "opensandbox"
+      ? "opensandbox"
+      : process.env.SANDBOX_PROVIDER === "opensandbox"
+        ? "opensandbox"
+        : "vercel";
+
+  if (type === "opensandbox") {
+    return {
+      type,
+      ...(isSandboxState(existingState) && existingState.type === "opensandbox"
+        ? existingState
+        : {}),
+      ...(source ? { source } : {}),
+    };
+  }
 
   return {
     type: "vercel",
-    ...(isSandboxState(existingState) ? existingState : {}),
-    sandboxName,
+    ...(isSandboxState(existingState) && existingState.type === "vercel"
+      ? existingState
+      : {}),
+    sandboxName:
+      getResumableSandboxName(existingState) ??
+      getSessionSandboxName(session.id),
     ...(source ? { source } : {}),
   };
 }

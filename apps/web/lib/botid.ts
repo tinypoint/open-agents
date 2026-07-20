@@ -20,7 +20,10 @@ export const botIdConfig = {
 };
 
 export async function checkBotProtection() {
-  if (process.env.NODE_ENV !== "production") {
+  if (
+    process.env.NODE_ENV !== "production" ||
+    process.env.LOCAL_AUTH_ENABLED === "true"
+  ) {
     return {
       isHuman: true,
       isBot: false,

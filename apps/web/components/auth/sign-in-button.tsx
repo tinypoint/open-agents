@@ -5,6 +5,11 @@ import { useState, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth/client";
 
+const LOCAL_AUTH_ENABLED =
+  process.env.NEXT_PUBLIC_LOCAL_AUTH_ENABLED === "true";
+const LOCAL_EMAIL = "local@open-agents.test";
+const LOCAL_PASSWORD = "local-open-agents";
+
 function VercelIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -46,7 +51,7 @@ export function SignInButton({
 }: SignInButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
 
-  function handleSignIn() {
+  async function handleSignIn() {
     if (disabled || isLoading) {
       return;
     }
@@ -55,6 +60,45 @@ export function SignInButton({
     const redirectPath = resolveRedirectPath(callbackUrl ?? fallback);
 
     setIsLoading(true);
+
+    if (LOCAL_AUTH_ENABLED) {
+      const signInResponse = await fetch("/api/auth/sign-in/email", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          email: LOCAL_EMAIL,
+          password: LOCAL_PASSWORD,
+        }),
+      });
+
+      if (!signInResponse.ok) {
+        const signUpResponse = await fetch("/api/auth/sign-up/email", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            email: LOCAL_EMAIL,
+            name: "Local User",
+            password: LOCAL_PASSWORD,
+            username: "local-user",
+          }),
+        });
+
+        if (!signUpResponse.ok) {
+          setIsLoading(false);
+          return;
+        }
+      }
+
+      window.location.assign(callbackUrl ? redirectPath : "/sessions");
+      return;
+    }
+
     authClient.signIn.social({
       provider: "vercel",
       callbackURL: redirectPath,
@@ -69,7 +113,11 @@ export function SignInButton({
       onClick={handleSignIn}
     >
       {isLoading ? <Loader2 className="animate-spin" /> : <VercelIcon />}
-      {isLoading ? "Signing in..." : "Sign in with Vercel"}
+      {isLoading
+        ? "Signing in..."
+        : LOCAL_AUTH_ENABLED
+          ? "Enter local workspace"
+          : "Sign in with Vercel"}
     </Button>
   );
 }

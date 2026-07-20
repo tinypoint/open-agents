@@ -20,6 +20,12 @@ export {
   type SandboxConnectConfig,
 } from "./factory.ts";
 
+export {
+  connectOpenSandbox,
+  OpenSandbox,
+  type OpenSandboxState,
+} from "./opensandbox/index.ts";
+
 // git helpers
 export {
   hasUncommittedChanges,

@@ -1,5 +1,7 @@
 import type { Sandbox, SandboxHooks } from "./interface.ts";
 import type { SandboxStatus } from "./types.ts";
+import { connectOpenSandbox } from "./opensandbox/connect.ts";
+import type { OpenSandboxState } from "./opensandbox/state.ts";
 import { connectVercel } from "./vercel/connect.ts";
 import type { VercelState } from "./vercel/state.ts";
 
@@ -10,7 +12,9 @@ export type { SandboxStatus };
  * Unified sandbox state type.
  * Use `type` discriminator to determine which sandbox implementation to use.
  */
-export type SandboxState = { type: "vercel" } & VercelState;
+export type SandboxState =
+  | ({ type: "vercel" } & VercelState)
+  | ({ type: "opensandbox" } & OpenSandboxState);
 
 /**
  * Base connect options for all sandbox types.
@@ -50,7 +54,7 @@ export interface ConnectOptions {
  * Configuration for connecting to a sandbox.
  */
 export type SandboxConnectConfig = {
-  state: { type: "vercel" } & VercelState;
+  state: SandboxState;
   options?: ConnectOptions;
 };
 
@@ -69,9 +73,13 @@ export async function connectSandbox(
 
   if (isNewApi) {
     const config = configOrState as SandboxConnectConfig;
-    return connectVercel(config.state, config.options);
+    return config.state.type === "opensandbox"
+      ? connectOpenSandbox(config.state, config.options)
+      : connectVercel(config.state, config.options);
   }
 
   const state = configOrState as SandboxState;
-  return connectVercel(state, legacyOptions);
+  return state.type === "opensandbox"
+    ? connectOpenSandbox(state, legacyOptions)
+    : connectVercel(state, legacyOptions);
 }

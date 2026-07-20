@@ -16,7 +16,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 
-export type SandboxType = "vercel";
+export type SandboxType = "vercel" | "opensandbox";
 
 interface SandboxOption {
   id: SandboxType;
@@ -24,7 +24,12 @@ interface SandboxOption {
   description: string;
 }
 
-export const SANDBOX_OPTIONS: SandboxOption[] = [
+const ALL_SANDBOX_OPTIONS: SandboxOption[] = [
+  {
+    id: "opensandbox",
+    name: "OpenSandbox",
+    description: "Self-hosted sandbox",
+  },
   {
     id: "vercel",
     name: "Vercel",
@@ -32,7 +37,15 @@ export const SANDBOX_OPTIONS: SandboxOption[] = [
   },
 ];
 
-export const DEFAULT_SANDBOX_TYPE: SandboxType = "vercel";
+export const DEFAULT_SANDBOX_TYPE: SandboxType =
+  process.env.NEXT_PUBLIC_SANDBOX_PROVIDER === "opensandbox"
+    ? "opensandbox"
+    : "vercel";
+
+export const SANDBOX_OPTIONS: SandboxOption[] =
+  process.env.NEXT_PUBLIC_SANDBOX_PROVIDER === "opensandbox"
+    ? ALL_SANDBOX_OPTIONS.filter((option) => option.id === "opensandbox")
+    : ALL_SANDBOX_OPTIONS;
 
 interface SandboxSelectorCompactProps {
   value: SandboxType;

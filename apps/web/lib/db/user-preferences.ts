@@ -30,7 +30,8 @@ export interface UserPreferencesData {
 const DEFAULT_PREFERENCES: UserPreferencesData = {
   defaultModelId: APP_DEFAULT_MODEL_ID,
   defaultSubagentModelId: null,
-  defaultSandboxType: "vercel",
+  defaultSandboxType:
+    process.env.SANDBOX_PROVIDER === "opensandbox" ? "opensandbox" : "vercel",
   defaultDiffMode: "unified",
   autoCommitPush: false,
   autoCreatePr: false,
@@ -42,10 +43,14 @@ const DEFAULT_PREFERENCES: UserPreferencesData = {
   enabledModelIds: [],
 };
 
-const VALID_SANDBOX_TYPES: SandboxType[] = ["vercel"];
+const VALID_SANDBOX_TYPES: SandboxType[] = ["vercel", "opensandbox"];
 const VALID_DIFF_MODES: DiffMode[] = ["unified", "split"];
 
 function normalizeSandboxType(value: unknown): SandboxType {
+  if (process.env.SANDBOX_PROVIDER === "opensandbox") {
+    return "opensandbox";
+  }
+
   if (value === "hybrid") {
     return "vercel";
   }

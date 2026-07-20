@@ -45,7 +45,7 @@ interface CreateSandboxRequest {
   branch?: string;
   isNewBranch?: boolean;
   sessionId?: string;
-  sandboxType?: "vercel";
+  sandboxType?: "vercel" | "opensandbox";
 }
 
 // async function syncVercelProjectEnvVarsToSandbox(params: {
@@ -101,11 +101,19 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (body.sandboxType && body.sandboxType !== "vercel") {
+  if (
+    body.sandboxType &&
+    body.sandboxType !== "vercel" &&
+    body.sandboxType !== "opensandbox"
+  ) {
     return Response.json({ error: "Invalid sandbox type" }, { status: 400 });
   }
 
   const { repoUrl, branch = "main", isNewBranch = false, sessionId } = body;
+  const sandboxType =
+    process.env.SANDBOX_PROVIDER === "opensandbox"
+      ? "opensandbox"
+      : (body.sandboxType ?? "vercel");
 
   if (!sessionId) {
     return Response.json({ error: "Missing sessionId" }, { status: 400 });
@@ -208,11 +216,14 @@ export async function POST(req: Request) {
     };
 
     sandbox = await connectSandbox({
-      state: {
-        type: "vercel",
-        ...(sandboxName ? { sandboxName } : {}),
-        source,
-      },
+      state:
+        sandboxType === "opensandbox"
+          ? { type: "opensandbox", source }
+          : {
+              type: "vercel",
+              ...(sandboxName ? { sandboxName } : {}),
+              source,
+            },
       options: {
         githubToken: setupToken?.token,
         gitUser,
@@ -283,7 +294,7 @@ export async function POST(req: Request) {
     createdAt: Date.now(),
     timeout: DEFAULT_SANDBOX_TIMEOUT_MS,
     currentBranch: repoUrl ? branch : undefined,
-    mode: "vercel",
+    mode: sandboxType,
     timing: { readyMs },
   });
 }

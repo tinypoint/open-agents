@@ -97,6 +97,9 @@ const authAllowedHosts = getAllowedAuthHosts();
 
 export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
+  emailAndPassword: {
+    enabled: process.env.LOCAL_AUTH_ENABLED === "true",
+  },
   baseURL: {
     allowedHosts: authAllowedHosts,
     ...(authBaseURLFallback ? { fallback: authBaseURLFallback } : {}),
@@ -164,6 +167,9 @@ export const auth = betterAuth({
   },
 
   advanced: {
+    ...(process.env.LOCAL_AUTH_ENABLED === "true"
+      ? { useSecureCookies: false }
+      : {}),
     database: {
       generateId: () => nanoid(),
     },

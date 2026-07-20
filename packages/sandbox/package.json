@@ -12,12 +12,15 @@
     "./vercel/index.js": "./vercel/index.ts",
     "./vercel/snapshot-refresh.js": "./vercel/snapshot-refresh.ts",
     "./vercel/sandbox.js": "./vercel/sandbox.ts",
-    "./vercel/config.js": "./vercel/config.ts"
+    "./vercel/config.js": "./vercel/config.ts",
+    "./opensandbox": "./opensandbox/index.ts",
+    "./opensandbox/index.js": "./opensandbox/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@alibaba-group/opensandbox": "^0.1.10",
     "@open-agents/shared": "workspace:*",
     "@vercel/sandbox": "2.0.0-beta.11"
   },

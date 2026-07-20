@@ -2,7 +2,7 @@ replicaCount: 3
 
 image:
   repository: open-agents-smoke
-  tag: test
+  tag: opensandbox3
   pullPolicy: Never
 
 migratorImage:
@@ -32,8 +32,25 @@ extraEnv:
       secretKeyRef:
         name: open-agents-smoke-secrets
         key: K8S_SMOKE_TOKEN
+  - name: LOCAL_AUTH_ENABLED
+    value: "true"
+  - name: SANDBOX_PROVIDER
+    value: opensandbox
+  - name: OPEN_SANDBOX_DOMAIN
+    value: opensandbox-server.opensandbox-system.svc.cluster.local
+  - name: OPEN_SANDBOX_PROTOCOL
+    value: http
+  - name: OPEN_SANDBOX_PUBLIC_DOMAIN
+    value: 127.0.0.1:8080
+  - name: OPEN_SANDBOX_PUBLIC_PROTOCOL
+    value: http
+  - name: OPEN_SANDBOX_IMAGE
+    value: open-agents-smoke:opensandbox1
 
 autoscaling:
+  enabled: false
+
+migrations:
   enabled: false
 
 observability:
