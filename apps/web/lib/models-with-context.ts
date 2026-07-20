@@ -1,6 +1,9 @@
 import "server-only";
 
-import { createConfiguredGatewayProvider } from "@open-agents/agent";
+import {
+  createConfiguredGatewayProvider,
+  resolveCustomResponsesProviderConfig,
+} from "@open-agents/agent";
 import { z } from "zod";
 import { filterDisabledModels } from "./model-availability";
 import type {
@@ -202,6 +205,21 @@ function addModelsDevMetadata(
 }
 
 async function fetchGatewayModels(): Promise<GatewayModel[]> {
+  const customProvider = resolveCustomResponsesProviderConfig();
+  if (customProvider) {
+    return [
+      {
+        id: customProvider.model,
+        name: customProvider.model,
+        description: "Custom OpenAI Responses provider",
+        modelType: "language",
+        ...(customProvider.contextWindow
+          ? { context_window: customProvider.contextWindow }
+          : {}),
+      },
+    ];
+  }
+
   try {
     const { models } =
       await createConfiguredGatewayProvider().getAvailableModels();

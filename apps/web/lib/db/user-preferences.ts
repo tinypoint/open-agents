@@ -28,7 +28,8 @@ export interface UserPreferencesData {
 }
 
 const DEFAULT_PREFERENCES: UserPreferencesData = {
-  defaultModelId: APP_DEFAULT_MODEL_ID,
+  defaultModelId:
+    process.env.CUSTOM_PROVIDER_MODEL?.trim() || APP_DEFAULT_MODEL_ID,
   defaultSubagentModelId: null,
   defaultSandboxType:
     process.env.SANDBOX_PROVIDER === "opensandbox" ? "opensandbox" : "vercel",
@@ -105,7 +106,10 @@ export function toUserPreferencesData(
   );
 
   return {
-    defaultModelId: row?.defaultModelId ?? DEFAULT_PREFERENCES.defaultModelId,
+    defaultModelId:
+      process.env.CUSTOM_PROVIDER_MODEL?.trim() ||
+      row?.defaultModelId ||
+      DEFAULT_PREFERENCES.defaultModelId,
     defaultSubagentModelId: row?.defaultSubagentModelId ?? null,
     defaultSandboxType: normalizeSandboxType(row?.defaultSandboxType),
     defaultDiffMode: normalizeDiffMode(row?.defaultDiffMode),

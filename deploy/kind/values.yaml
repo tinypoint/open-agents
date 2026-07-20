@@ -2,7 +2,7 @@ replicaCount: 3
 
 image:
   repository: open-agents-smoke
-  tag: opensandbox3
+  tag: moonbridge1
   pullPolicy: Never
 
 migratorImage:
@@ -45,7 +45,18 @@ extraEnv:
   - name: OPEN_SANDBOX_PUBLIC_PROTOCOL
     value: http
   - name: OPEN_SANDBOX_IMAGE
-    value: open-agents-smoke:opensandbox1
+    value: node:24-bookworm
+  - name: CUSTOM_PROVIDER_BASE_URL
+    value: http://host.docker.internal:38440/v1
+  - name: CUSTOM_PROVIDER_API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: open-agents-smoke-secrets
+        key: MOON_BRIDGE_CLIENT_KEY
+  - name: CUSTOM_PROVIDER_MODEL
+    value: gpt-5.5-2026-04-24
+  - name: CUSTOM_PROVIDER_CONTEXT_WINDOW
+    value: "270000"
 
 autoscaling:
   enabled: false

@@ -151,9 +151,27 @@ export function getRuntimeConfigurationErrors(
   const gatewayBaseUrlConfigured = isConfigured(
     environment.AI_GATEWAY_BASE_URL,
   );
-  if (gatewayBaseUrlConfigured && !gatewayApiKeyConfigured) {
+  const customProviderSettings = [
+    environment.CUSTOM_PROVIDER_BASE_URL,
+    environment.CUSTOM_PROVIDER_API_KEY,
+    environment.CUSTOM_PROVIDER_MODEL,
+  ];
+  const configuredCustomProviderSettings = customProviderSettings.filter(
+    (value) => isConfigured(value),
+  ).length;
+  const customProviderConfigured = configuredCustomProviderSettings === 3;
+  if (configuredCustomProviderSettings > 0 && !customProviderConfigured) {
+    errors.push(
+      "CUSTOM_PROVIDER_BASE_URL, CUSTOM_PROVIDER_API_KEY, and CUSTOM_PROVIDER_MODEL must be configured together",
+    );
+  } else if (
+    !customProviderConfigured &&
+    gatewayBaseUrlConfigured &&
+    !gatewayApiKeyConfigured
+  ) {
     errors.push("AI_GATEWAY_API_KEY is required with AI_GATEWAY_BASE_URL");
   } else if (
+    !customProviderConfigured &&
     !gatewayApiKeyConfigured &&
     !isVercelGatewayAuthenticationAvailable(environment)
   ) {

@@ -7,7 +7,10 @@ import {
   type LanguageModel,
 } from "ai";
 import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
-import type { OpenAIResponsesProviderOptions } from "@ai-sdk/openai";
+import {
+  createOpenAI,
+  type OpenAIResponsesProviderOptions,
+} from "@ai-sdk/openai";
 
 function supportsAdaptiveAnthropicThinking(modelId: string): boolean {
   return modelId.includes("4.6") || modelId.includes("4.7");
@@ -92,6 +95,13 @@ export interface GatewayConfig {
   apiKey: string;
 }
 
+export interface CustomResponsesProviderConfig {
+  baseURL: string;
+  apiKey: string;
+  model: string;
+  contextWindow?: number;
+}
+
 export interface GatewayOptions {
   config?: GatewayConfig;
   providerOptionsOverrides?: ProviderOptionsByProvider;
@@ -125,6 +135,40 @@ export function resolveGatewayConfig(
   return {
     apiKey,
     ...(baseURL ? { baseURL } : {}),
+  };
+}
+
+export function resolveCustomResponsesProviderConfig(
+  environment: NodeJS.ProcessEnv = process.env,
+): CustomResponsesProviderConfig | undefined {
+  const baseURL = environment.CUSTOM_PROVIDER_BASE_URL?.trim();
+  const apiKey = environment.CUSTOM_PROVIDER_API_KEY?.trim();
+  const model = environment.CUSTOM_PROVIDER_MODEL?.trim();
+  const configured = [baseURL, apiKey, model].filter(Boolean).length;
+
+  if (configured === 0) {
+    return undefined;
+  }
+  if (!baseURL || !apiKey || !model) {
+    throw new Error(
+      "CUSTOM_PROVIDER_BASE_URL, CUSTOM_PROVIDER_API_KEY, and CUSTOM_PROVIDER_MODEL must be configured together",
+    );
+  }
+
+  const rawContextWindow = environment.CUSTOM_PROVIDER_CONTEXT_WINDOW?.trim();
+  const parsedContextWindow = Number(rawContextWindow);
+  const contextWindow =
+    rawContextWindow &&
+    Number.isSafeInteger(parsedContextWindow) &&
+    parsedContextWindow > 0
+      ? parsedContextWindow
+      : undefined;
+
+  return {
+    baseURL,
+    apiKey,
+    model,
+    ...(contextWindow ? { contextWindow } : {}),
   };
 }
 
@@ -221,6 +265,36 @@ export function gateway(
   options: GatewayOptions = {},
 ): LanguageModel {
   const { config, providerOptionsOverrides, appName, appUrl } = options;
+  const customProviderConfig = config
+    ? undefined
+    : resolveCustomResponsesProviderConfig();
+
+  if (customProviderConfig) {
+    const customProvider = createOpenAI({
+      name: "openai",
+      baseURL: customProviderConfig.baseURL,
+      apiKey: customProviderConfig.apiKey,
+    });
+    let customModel: LanguageModel = customProvider.responses(
+      customProviderConfig.model,
+    );
+    const customProviderOptions = mergeProviderOptions(
+      {
+        openai: toProviderOptionsRecord({
+          store: false,
+        } satisfies OpenAIResponsesProviderOptions),
+      },
+      providerOptionsOverrides,
+    );
+
+    customModel = wrapLanguageModel({
+      model: customModel,
+      middleware: defaultSettingsMiddleware({
+        settings: { providerOptions: customProviderOptions },
+      }),
+    });
+    return customModel;
+  }
 
   const baseGateway = createConfiguredGatewayProvider({
     config,

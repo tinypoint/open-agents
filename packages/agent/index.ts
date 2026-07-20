@@ -1,8 +1,10 @@
 export {
   createConfiguredGatewayProvider,
+  type CustomResponsesProviderConfig,
   type GatewayConfig,
   type GatewayOptions,
   gateway,
+  resolveCustomResponsesProviderConfig,
 } from "./models";
 export type {
   AgentModelSelection,
